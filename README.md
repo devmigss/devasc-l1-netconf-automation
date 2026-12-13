@@ -35,7 +35,7 @@ devasc-l1-netconf-automation/
 ├── .env.example                      # Template for environment variables (safe to commit)
 ├── .gitignore                        # Excludes .env secrets, virtual environments, and cache files
 ├── README.md                         # Project documentation and setup guide
-├── requirements.txt                  # Python dependencies (ncclient, requests, python-dotenv)
+├── requirements.txt                  # Pinned Python dependencies (ncclient, paramiko>=4,<5, requests, python-dotenv)
 ├── yang_payloads.py                  # NETCONF XML filters, IPv4 validation, and YANG payloads
 ├── netconf_ops.py                    # SSH/NETCONF session management, get-config, and edit-config
 ├── webex_notify.py                   # Webex Teams REST API integration for Markdown alerts
@@ -53,11 +53,11 @@ devasc-l1-netconf-automation/
 
 Instead of proprietary CLI commands, this application relies on standard **IETF YANG** models for multi-vendor portability and strict schema validation:
 
-| YANG Model        | RFC      | Role in Application                                                                                 |
-| ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
-| `ietf-interfaces` | RFC 7223 | Configures interface names, descriptions, types, and administrative states (`enabled`).             |
-| `ietf-ip`         | RFC 7277 | Augments `ietf-interfaces` to assign IPv4 addresses and subnet masks.                               |
-| `iana-if-type`    | RFC 7224 | Provides standard interface type identities (`ianaift:softwareLoopback`).                           |
+| YANG Model        | RFC      | Role in Application                                                                     |
+| ----------------- | -------- | --------------------------------------------------------------------------------------- |
+| `ietf-interfaces` | RFC 7223 | Configures interface names, descriptions, types, and administrative states (`enabled`). |
+| `ietf-ip`         | RFC 7277 | Augments `ietf-interfaces` to assign IPv4 addresses and subnet masks.                   |
+| `iana-if-type`    | RFC 7224 | Provides standard interface type identities (`ianaift:softwareLoopback`).               |
 
 ### Automated Configuration Changes
 
@@ -69,7 +69,7 @@ Instead of proprietary CLI commands, this application relies on standard **IETF 
 
 ## Security Guardrails
 
-- **Management Interface Protection:** `GigabitEthernet1` is excluded from all configuration filters and payloads so L1 engineers cannot accidentally modify or shut down management access (and to avoid an IOS-XE 16.9 `ietf-interfaces` serialization bug on IPv6 link-local addresses).
+- **Management Interface Protection:** `GigabitEthernet1` is excluded from all configuration filters and payloads so L1 engineers cannot accidentally modify or shut down management access (and to avoid an IOS XE 16.9 `ietf-interfaces` serialization bug on IPv6 link-local addresses).
 - **Scoped Interface Allowlist:** Payloads and NETCONF `get-config` filters are restricted exclusively to `Loopback10` and `Loopback99`.
 - **Input Validation:** IPv4 addresses are validated via Python's `ipaddress` module and checked against the router management subnet before opening a NETCONF session.
 - **Zero Hardcoded Secrets:** Router credentials and Webex API tokens are loaded from a local `.env` file ignored by Git.
@@ -79,11 +79,15 @@ Instead of proprietary CLI commands, this application relies on standard **IETF 
 ## Prerequisites
 
 1. **Python 3.9+** installed on your workstation or WSL environment.
-2. **Cisco IOS XE Device** (CSR1000v VM or Cisco DevNet Sandbox) reachable over SSH port `830` with NETCONF enabled:
+2. **Cisco IOS XE Device** (local CSR1000v VM at `192.168.56.101` or Cisco DevNet Sandbox) reachable over SSH port `830` with NETCONF enabled:
    ```text
    configure terminal
    netconf-yang
    end
+   ```
+   Verify NETCONF reachability from your workstation or WSL terminal:
+   ```bash
+   nc -zv 192.168.56.101 830
    ```
 3. **Webex Teams Credentials:**
    - A Webex Personal Access Token or Bot Token from [developer.webex.com](https://developer.webex.com).
@@ -113,11 +117,16 @@ Instead of proprietary CLI commands, this application relies on standard **IETF 
    pip install -r requirements.txt
    ```
 
+   > **Compatibility Note:** `paramiko` is pinned to `>=4,<5` in `requirements.txt` because Paramiko 5.0 dropped legacy `ssh-rsa` (SHA-1) host key support required by older Cisco IOS XE CSR1000v images.
+
 4. **Configure environment variables:**
+
    ```bash
    cp .env.example .env
    ```
+
    Open `.env` and populate your actual values:
+
    ```dotenv
    ROUTER_HOST=192.168.56.101
    ROUTER_PORT=830
@@ -131,7 +140,21 @@ Instead of proprietary CLI commands, this application relies on standard **IETF 
 
 ## Usage & Verification
 
-Run the interactive CLI application:
+### Optional: Reset Router to a Clean Pre-Demo State
+
+To demonstrate a full before-and-after state transition (description update, `enabled` flipping from `false` to `true`, and fresh `Loopback99` creation), run this reset block on the CSR1000v console before running `main.py`:
+
+```text
+configure terminal
+interface Loopback10
+ description OLD=UNCONFIGURED
+ shutdown
+exit
+no interface Loopback99
+end
+```
+
+### Run the Portal
 
 ```bash
 python3 main.py
@@ -164,14 +187,20 @@ NETCONF RPC Reply: OK
 [SUCCESS] Webex notification delivered
 ```
 
-After execution, inspect `verification/before_running_config.xml` and `verification/after_running_config.xml` to review the exact XML diff.
+After execution, compare the saved XML snapshots to inspect the exact configuration diff:
+
+```bash
+diff -u verification/before_running_config.xml verification/after_running_config.xml
+```
 
 ---
 
 ## Troubleshooting
 
-| Issue                                | Cause                                                          | Resolution                                                                                                   |
-| ------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `Connection refused` on port `830`   | NETCONF is not enabled on the router or blocked by a firewall. | Run `netconf-yang` in global configuration mode and verify `show platform software yang-management process`. |
-| `NETCONF RPC ERROR: unknown-element` | Missing or mismatched YANG namespace in the XML payload.       | Verify `ietf-interfaces` and `ietf-ip` namespaces match the router's advertised `<hello>` capabilities.      |
-| `Webex API returned HTTP 401`        | Personal Webex developer token expired (12-hour lifespan).     | Generate a fresh token at `developer.webex.com` or use a persistent Webex Bot token in `.env`.               |
+| Issue                                            | Cause                                                                             | Resolution                                                                                                   |
+| ------------------------------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `Connection refused` on port `830`               | NETCONF is not enabled on the router or blocked by a firewall.                    | Run `netconf-yang` in global configuration mode and verify `show platform software yang-management process`. |
+| `Incompatible ssh peer (no acceptable host key)` | Paramiko 5.x removed legacy `ssh-rsa` (SHA-1) host key support used by IOS XE.    | Ensure `paramiko>=4,<5` is installed in your virtual environment (`pip install "paramiko>=4,<5"`).           |
+| `NETCONF RPC ERROR: application protocol error`  | IOS XE 16.x fails to serialize unfiltered `get-config` or IPv6 interface entries. | Keep the `ietf-interfaces` subtree filter scoped to `Loopback10` and `Loopback99` in `netconf_ops.py`.       |
+| `NETCONF RPC ERROR: unknown-element`             | Missing or mismatched YANG namespace in the XML payload.                          | Verify `ietf-interfaces` and `ietf-ip` namespaces match the router's advertised `<hello>` capabilities.      |
+| `Webex API returned HTTP 401`                    | Personal Webex developer token expired (12-hour lifespan).                        | Generate a fresh token at `developer.webex.com` or use a persistent Webex Bot token in `.env`.               |
