@@ -57,21 +57,21 @@ Instead of proprietary CLI commands, this application relies on standard **IETF 
 | ----------------- | -------- | --------------------------------------------------------------------------------------------------- |
 | `ietf-interfaces` | RFC 7223 | Configures interface names, descriptions, types, and administrative states (`enabled`).             |
 | `ietf-ip`         | RFC 7277 | Augments `ietf-interfaces` to assign IPv4 addresses and subnet masks.                               |
-| `iana-if-type`    | RFC 7224 | Provides standard interface type identities (`ianaift:ethernetCsmacd`, `ianaift:softwareLoopback`). |
+| `iana-if-type`    | RFC 7224 | Provides standard interface type identities (`ianaift:softwareLoopback`).                           |
 
 ### Automated Configuration Changes
 
-1. **Update Interface Description (`GigabitEthernet2`):** Tags the customer circuit with the support ticket ID (e.g., `[INC-4021] Customer Alpha WAN`).
-2. **Enable Administrative State (`GigabitEthernet2`):** Sets `<enabled>true</enabled>` (`no shutdown`) to bring up newly provisioned links.
+1. **Update Interface Description (`Loopback10`):** Tags the customer circuit with the support ticket ID (e.g., `[INC-4021] Customer Alpha WAN`).
+2. **Enable Administrative State (`Loopback10`):** Sets `<enabled>true</enabled>` (`no shutdown`) to bring up newly provisioned links.
 3. **Provision Test Loopback (`Loopback99`):** Creates or updates `Loopback99` with a validated IPv4 address (`255.255.255.0` mask) for L1 connectivity testing.
 
 ---
 
 ## Security Guardrails
 
-- **Management Interface Protection:** `GigabitEthernet1` is excluded from all configuration payloads so L1 engineers cannot accidentally modify or shut down management access.
-- **Scoped Interface Allowlist:** Payloads are restricted exclusively to `GigabitEthernet2` and `Loopback99`.
-- **Input Validation:** IPv4 addresses are validated via Python's `ipaddress` module before opening a NETCONF session.
+- **Management Interface Protection:** `GigabitEthernet1` is excluded from all configuration filters and payloads so L1 engineers cannot accidentally modify or shut down management access (and to avoid an IOS-XE 16.9 `ietf-interfaces` serialization bug on IPv6 link-local addresses).
+- **Scoped Interface Allowlist:** Payloads and NETCONF `get-config` filters are restricted exclusively to `Loopback10` and `Loopback99`.
+- **Input Validation:** IPv4 addresses are validated via Python's `ipaddress` module and checked against the router management subnet before opening a NETCONF session.
 - **Zero Hardcoded Secrets:** Router credentials and Webex API tokens are loaded from a local `.env` file ignored by Git.
 
 ---
@@ -145,7 +145,7 @@ Enter the prompt details when requested (or press **Enter** to use the built-in 
 =======================================================
 Enter your name (L1 SE) [Alex Rivera]:
 Enter Ticket ID [INC-4021]:
-Enter new GigabitEthernet2 description [Customer Alpha WAN]:
+Enter new Loopback10 description [Customer Alpha WAN]:
 Enter Loopback99 IPv4 address [192.168.99.1]:
 ```
 
@@ -157,8 +157,8 @@ NETCONF RPC Reply: OK
 [STEP 3 & 4] Retrieving AFTER running-config and verifying changes...
 
 --- Automated Verification Results ---
-  [PASS] 1. GigabitEthernet2 description updated
-  [PASS] 2. GigabitEthernet2 admin state enabled
+  [PASS] 1. Loopback10 description updated
+  [PASS] 2. Loopback10 admin state enabled
   [PASS] 3. Loopback99 IPv4 address provisioned
 
 [SUCCESS] Webex notification delivered

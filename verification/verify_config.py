@@ -34,19 +34,19 @@ def verify_changes(
     expected_full_desc = f"[{ticket_id.strip()}] {expected_desc.strip()}"
 
     checks = {
-        "1. GigabitEthernet2 description updated": False,
-        "2. GigabitEthernet2 admin state enabled": False,
+        "1. Loopback10 description updated": False,
+        "2. Loopback10 admin state enabled": False,
         "3. Loopback99 IPv4 address provisioned": False,
     }
 
     for iface in root.findall(".//if:interface", namespaces):
         name = iface.findtext("if:name", default="", namespaces=namespaces)
 
-        if name == "GigabitEthernet2":
+        if name == "Loopback10":
             desc = iface.findtext("if:description", default="", namespaces=namespaces)
             enabled = iface.findtext("if:enabled", default="", namespaces=namespaces)
-            checks["1. GigabitEthernet2 description updated"] = desc == expected_full_desc
-            checks["2. GigabitEthernet2 admin state enabled"] = enabled.lower() == "true"
+            checks["1. Loopback10 description updated"] = desc == expected_full_desc
+            checks["2. Loopback10 admin state enabled"] = enabled.lower() == "true"
 
         elif name == "Loopback99":
             ip_addr = iface.findtext("ip:ipv4/ip:address/ip:ip", default="", namespaces=namespaces)
