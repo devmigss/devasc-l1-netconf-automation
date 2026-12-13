@@ -24,13 +24,18 @@ def main() -> None:
     engineer = input("Enter your name (L1 SE) [Alex Rivera]: ").strip() or "Alex Rivera"
     ticket_id = input("Enter Ticket ID [INC-4021]: ").strip() or "INC-4021"
     customer_desc = (
-        input("Enter new GigabitEthernet2 description [Customer Alpha WAN]: ").strip()
+        input("Enter new Loopback10 description [Customer Alpha WAN]: ").strip()
         or "Customer Alpha WAN"
     )
     lo_ip = input("Enter Loopback99 IPv4 address [192.168.99.1]: ").strip() or "192.168.99.1"
 
     try:
-        payload = build_config_payload(ticket_id, customer_desc, lo_ip)
+        payload = build_config_payload(
+            ticket_id,
+            customer_desc,
+            lo_ip,
+            router_host=router_params["host"],
+        )
     except ValueError as val_err:
         print(f"\n[INPUT ERROR] {val_err}")
         sys.exit(1)
@@ -72,7 +77,8 @@ def main() -> None:
         )
 
     except RPCError as rpc_err:
-        print(f"\n[NETCONF RPC ERROR] Device rejected configuration: {rpc_err.message}")
+        detail = getattr(rpc_err, "message", None) or str(rpc_err)
+        print(f"\n[NETCONF RPC ERROR] Device rejected request: {detail}")
         sys.exit(1)
     except Exception as exc:
         print(f"\n[CONNECTION/RUNTIME ERROR] {exc}")

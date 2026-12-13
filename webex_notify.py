@@ -27,8 +27,8 @@ def send_webex_notification(
         f"- **Triggered By (L1 SE):** {engineer}\n"
         f"- **Target Device:** `{router_host}`\n"
         f"- **NETCONF Changes Applied:**\n"
-        f"  1. `GigabitEthernet2` description set to `[{ticket_id}] {desc}`\n"
-        f"  2. `GigabitEthernet2` administrative state set to `enabled (true)`\n"
+        f"  1. `Loopback10` description set to `[{ticket_id}] {desc}`\n"
+        f"  2. `Loopback10` administrative state set to `enabled (true)`\n"
         f"  3. `Loopback99` provisioned with IPv4 `{lo_ip}/24`\n"
     )
 
