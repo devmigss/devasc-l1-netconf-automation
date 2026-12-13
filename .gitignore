@@ -1,0 +1,13 @@
+# Secrets & environment variables
+.env
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# OS & editor files
+.DS_Store
+.vscode/
+.idea/
